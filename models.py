@@ -18,8 +18,7 @@ Please indicate your selection by choosing the appropriate number from the list 
 4) Cancel Booking
 5) Logout
 
-Enter: 
-"""
+Enter: """
 
 DRIVER_DASH = """\
 Please indicate your selection by choosing the appropriate number from the list below.
@@ -27,25 +26,15 @@ Please indicate your selection by choosing the appropriate number from the list 
 2) Return to login
 3) Quit
 
-Enter: 
-"""
-
-DRIVER_DASH = """\
-Please indicate your selection by choosing the appropriate number from the list below.
-1) View Assigned Bookings
-2) Return to login
-3) Quit
-
-Enter: 
-"""
+Enter: """
 
 ADMINISTRATOR_DASH = """\
 Please indicate your selection by choosing the appropriate number from the list below.
 1) Assign Driver
 2) Return to login
 3) Quit
-"""
 
+Enter: """
 
 
 
@@ -114,11 +103,11 @@ class Customer(User):
                 case "1":
                     self.book_taxi()
                 case "2":
-                    ...
+                    self.view_bookings()
                 case "3":
-                    self.cancel_booking
+                    self.view_booking_history()
                 case "4":
-                    return
+                    self.cancel_booking()
                 case "5":
                     break
                 case _:
@@ -151,43 +140,64 @@ class Customer(User):
                 2) Restart Booking Process
                 3) Return to Menu
 
-                Enter: 
-                """))
+                Enter: """))
                 choice = input()
                 match choice:
                     case "1":
                         start_datetime = datetime.combine(start_date, start_time)
                         self._db.create_booking(pick_up, drop_off, start_datetime, self)
                         return print("Booking was successfuly created!\n")
-
-                        
                     case "2":
                         break
                     case "3":
                         return
                     case _:
                         print("Invalid Input. Please try again")
-            
+
     def view_bookings(self):
-        bookings = self._db.get_customer_bookings(self.user_id)
-        ...
-        current_booking = ... 
-        #"""
-        # All bookings whether or not completed will get passed into bookings, if boo
-        # """
-        
-        ...
+        bookings = self._db.get_upcoming_bookings(self.user_id,)
+        if not bookings:
+            return print("You currently have no upcoming bookings.")
+        else:
+            table = [tuple(row) for row in bookings]
+            print(tabulate(table, headers=["Booking ID", "Pick-up Location", "Drop-off Location", "Date & Time", "Booking Status", "Driver"], tablefmt="grid"))
+
 
     def view_booking_history(self):
-        bookings = self._db.get_customer_bookings(self.user_id)
-        ...
-        booking_history = ...
-        ...
-        test = tabulate[booking histoory, header]
 
+        bookings = self._db.get_booking_history(self.user_id)
+        if not bookings:
+            return print("You currently have no booking history.")
+        else:
+            table = [tuple(row) for row in bookings]
+            print(tabulate(table, headers=["Booking ID", "Pick-up Location", "Drop-off Location", "Date & Time", "Booking Status", "Driver"], tablefmt="grid"))
+        
 
-    def cancel_booking(self, booking_id):
-        ...
+    def cancel_booking(self):
+        bookings = self._db.get_upcoming_bookings(self.user_id,)
+        if not bookings:
+            return print("You currently have no upcoming bookings.")
+        else:
+            table = [tuple(row) for row in bookings]
+            print(tabulate(table, headers=["Booking ID", "Pick-up Location", "Drop-off Location", "Date & Time", "Booking Status", "Driver"], tablefmt="grid"))
+            booking = self._choose_booking(bookings, "Please select a booking to cancel (0 to go back).\nEnter: ")
+            if booking is None:
+                return None
+            if self._db.cancel_booking(booking["booking_id"], self.user_id):
+                print("Booking cancelled.")
+            else:
+                print("That booking can no longer be cancelled.")
+
+    def _choose_booking(self, bookings, prompt = "Please select an option (0 to go back).\nEnter: "):
+        valid_ids = {b["booking_id"] for b in bookings}
+        while True:
+            choice = input(prompt).strip()
+            if choice == "0":
+                return None
+            elif choice.isdecimal() and int(choice) in valid_ids:
+                return next(b for b in bookings if b["booking_id"] == int(choice))
+            print("Invalid input. Please try again.")
+
 
     """Private helper method to get and validate AM/PM datetime input"""
     def _get_date(self):

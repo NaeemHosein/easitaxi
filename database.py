@@ -1,6 +1,7 @@
 import sqlite3
 import bcrypt
 from pathlib import Path
+from datetime import datetime
 from models import Customer, Driver, Administrator
 
 ROLE_CLASSES = {
@@ -9,7 +10,18 @@ ROLE_CLASSES = {
     "Administrator" : Administrator
 }
 
-
+_BOOKING_SELECT = """
+    SELECT 
+        b.booking_id, 
+        b.pick_up, 
+        b.drop_off, 
+        b.start_datetime, 
+        b.status, 
+        COALESCE (d.first_name || ' ' || d.last_name, 'Unassigned') AS driver_name 
+    FROM booking b
+    LEFT JOIN user d ON d.user_id = b.driver_id
+    WHERE b.customer_id = ?
+"""
 class DuplicateAccountError(Exception):
     """Email or phone is already registered."""
 
@@ -57,6 +69,8 @@ class DatabaseManager:
         ).fetchone()
         return row is not None
 
+
+        
     # Register a new customer in the database.
     def register_customer(self, first_name, last_name, email, password, phone, address):
         password_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
@@ -86,12 +100,41 @@ class DatabaseManager:
             raise BookingError("There was a problem creating this booking.") from error
         ...
 
+    def get_upcoming_bookings(self, customer_id):
+        #now = datetime.now().isoformat(sep=" ", timespec="minutes")
+        return self._connection.execute(
+            _BOOKING_SELECT + """
+            AND b.status != 'Cancelled'
+            ORDER BY b.start_datetime ASC
+            """, (customer_id,)).fetchall()
+    """
+    _BOOKING_SELECT + 
+    AND b.start_datetime >= ? AND b.status != 'Cancelled'
+    ORDER BY b.start_datetime ASC
+    , (customer_id, now)).fetchall()
+    """
 
-    def get_customer_bookings(self, user_id):
-        #SQL that pulls all bookings of the user based on the booking id, which will filter through customer id, and you do the thing like "row = self._connection", return row
-        ...
+    def get_booking_history(self, customer_id):
+        now = datetime.now().isoformat(sep=" ", timespec="minutes")
+        return self._connection.execute(
+            _BOOKING_SELECT + """
+            AND (b.start_datetime < ? OR b.status = 'Cancelled')
+            ORDER BY b.start_datetime ASC
+            """,(customer_id, now)).fetchall()
 
-    def update_booking(self, booking):
+
+    def cancel_booking(self, booking_id, customer_id):
+        with self._connection:
+            cursor = self._connection.execute(
+                """
+                UPDATE booking
+                SET status = 'Cancelled'
+                WHERE booking_id = ?
+                AND customer_id = ?
+                AND status != 'Cancelled'
+                """, (booking_id, customer_id),
+        )
+        return cursor.rowcount == 1
         ...
 
 

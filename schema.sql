@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS booking (
             status IN (
                 'Pending Driver Assignment',
                 'Driver Assigned',
-                'Canceled'
+                'Cancelled'
             )
         )
 

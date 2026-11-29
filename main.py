@@ -10,8 +10,7 @@ Please indicate your selection by choosing the appropriate number from the list 
 2) Register
 3) Quit
 
-Enter: 
-"""
+Enter: """
 
 CONFIRM_REGISTER_MENU = """
 Welcome to the registration screen.
@@ -19,8 +18,7 @@ Please select the appropriate option.
 1) Continue
 2) Back
 
-Enter: 
-"""
+Enter: """
 
 
 
