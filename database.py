@@ -32,10 +32,10 @@ _DRIVER_BOOKING_SELECT = """
         b.drop_off, 
         b.start_datetime, 
         b.status, 
-        COALESCE (c.first_name || ' ' || c.last_name) AS customer_name,
+        c.first_name || ' ' || c.last_name AS customer_name,
         COALESCE (c.phone, 'Unassigned') as customer_phone
     FROM booking b
-    LEFT JOIN user c ON c.user_id = c.customer_id
+    JOIN user c ON c.user_id = b.customer_id
     WHERE b.driver_id = ?
 """
 
@@ -46,12 +46,11 @@ _ADMIN_BOOKING_SELECT = """
         b.drop_off, 
         b.start_datetime, 
         b.status, 
-        COALESCE (d.first_name || ' ' || d.last_name, 'Unassigned') AS driver_name,
+        COALESCE (d.first_name || ' ' || d.last_name, 'Unassigned') AS driver_name
 
     FROM booking b
     LEFT JOIN user d ON d.user_id = b.driver_id
-    WHERE b.status = 'Pending Driver Assignment'
-    AND b.status != 'Cancelled'
+    WHERE b.status = ?
     ORDER BY b.start_datetime ASC
 """
 
@@ -69,9 +68,6 @@ class DatabaseManager:
 
         schema = Path(__file__).with_name("schema.sql")
         self._connection.executescript(schema.read_text("utf-8"))
-
-        with open("schema.sql") as f:
-            self._connection.executescript(f.read())
 
     def authenticate(self, email, password):
         row = self._connection.execute("SELECT * FROM user WHERE email = ?", (email,)).fetchone()
@@ -121,13 +117,13 @@ class DatabaseManager:
 
 
 
-    def create_booking(self, pick_up, drop_off, start_datetime, Customer: Customer):
+    def create_booking(self, pick_up, drop_off, start_datetime, customer_id):
                 
         sql = ("INSERT INTO booking (pick_up, drop_off, start_datetime, customer_id) VALUES (?, ?, ?, ?)")
 
         try:
             with self._connection:
-                self._connection.execute(sql, (pick_up, drop_off, start_datetime, Customer.user_id))
+                self._connection.execute(sql, (pick_up, drop_off, start_datetime, customer_id))
 
         except sqlite3.IntegrityError as error:
             raise BookingError("There was a problem creating this booking.") from error
@@ -137,9 +133,9 @@ class DatabaseManager:
         #now = datetime.now().isoformat(sep=" ", timespec="minutes")
         return self._connection.execute(
             _CUSTOMER_BOOKING_SELECT + """
-            AND b.status != 'Cancelled'
+            AND b.status != ?
             ORDER BY b.start_datetime ASC
-            """, (customer_id,)).fetchall()
+            """, (customer_id, BookingStatus.CANCELLED)).fetchall()
     """
     _BOOKING_SELECT + 
     AND b.start_datetime >= ? AND b.status != 'Cancelled'
@@ -151,9 +147,9 @@ class DatabaseManager:
         now = datetime.now().isoformat(sep=" ", timespec="minutes")
         return self._connection.execute(
             _CUSTOMER_BOOKING_SELECT + """
-            AND (b.start_datetime < ? OR b.status = 'Cancelled')
+            AND (b.start_datetime < ? OR b.status = ?)
             ORDER BY b.start_datetime ASC
-            """,(customer_id, now)).fetchall()
+            """,(customer_id, now, BookingStatus.CANCELLED)).fetchall()
 
 
     def cancel_booking(self, booking_id, customer_id):
@@ -161,11 +157,11 @@ class DatabaseManager:
             cursor = self._connection.execute(
                 """
                 UPDATE booking
-                SET status = 'Cancelled'
+                SET status = ?
                 WHERE booking_id = ?
                 AND customer_id = ?
-                AND status != 'Cancelled'
-                """, (booking_id, customer_id),
+                AND status != ?
+                """, (BookingStatus.CANCELLED, booking_id, customer_id, BookingStatus.CANCELLED),
         )
         return cursor.rowcount == 1
         ...
@@ -174,7 +170,7 @@ class DatabaseManager:
     def get_all_upcoming_bookings(self):
         #now = datetime.now().isoformat(sep=" ", timespec="minutes")
         return self._connection.execute(
-            _ADMIN_BOOKING_SELECT).fetchall()
+            _ADMIN_BOOKING_SELECT, (BookingStatus.PENDING_DRIVER_ASSIGNMENT,)).fetchall()
     """
     _CUSTOMER_BOOKING_SELECT + 
     AND b.start_datetime >= ? AND b.status != 'Cancelled'
@@ -184,8 +180,8 @@ class DatabaseManager:
 
     def get_available_drivers(self, start_datetime):
 
-        window_start = (start_datetime - BOOKING_TIME_BLOCK).isoformat(timespec = "minutes")
-        window_end = (start_datetime + BOOKING_TIME_BLOCK).isoformat(timespec = "minutes")
+        window_start = (start_datetime - BOOKING_TIME_BLOCK).isoformat(sep = " ", timespec = "minutes")
+        window_end = (start_datetime + BOOKING_TIME_BLOCK).isoformat(sep = " ", timespec = "minutes")
 
         return self._connection.execute(
             """
@@ -195,50 +191,50 @@ class DatabaseManager:
             AND NOT EXISTS (
                 SELECT 1 FROM booking b
                 WHERE b.driver_id = u.user_id
-                AND b.status = 'Driver Assigned'
+                AND b.status = ?
                 AND b.start_datetime > ?
                 AND b.start_datetime < ?)   
             
-            """, (window_start, window_end)).fetchall()
+            """, (BookingStatus.DRIVER_ASSIGNED, window_start, window_end)).fetchall()
 
     def assign_driver(self, driver_id, booking_id):
         with self._connection:
             cursor = self._connection.execute(
                 """
                 UPDATE booking
-                SET driver_id = ?, STATUS = 'Driver Assigned'
-                WHERE booking_id = ? and STATUS = 'Pending Driver Assignment'
-                """,(driver_id, booking_id))
+                SET driver_id = ?, STATUS = ?
+                WHERE booking_id = ? and STATUS = ?
+                """,(driver_id, BookingStatus.DRIVER_ASSIGNED, booking_id, BookingStatus.PENDING_DRIVER_ASSIGNMENT))
         return cursor.rowcount == 1
 
     def view_assigned_bookings(self, driver_id):
         return self._connection.execute(
             _DRIVER_BOOKING_SELECT + """
-            AND b.status != 'Cancelled'
+            AND b.status != ?
             ORDER BY b.start_datetime ASC
-            """, (driver_id,)).fetchall()
+            """, (driver_id, BookingStatus.CANCELLED)).fetchall()
 
     def complete_booking(self, booking_id, driver_id):
         with self._connection:
             cursor = self._connection.execute(
                 """
                 UPDATE booking
-                SET status = 'Completed'
+                SET status = ?
                 WHERE booking_id = ?
                 AND driver_id = ?
-                AND status != 'Cancelled'
-                """, (booking_id, driver_id,))
+                AND status = ?
+                """, (BookingStatus.COMPLETED, booking_id, driver_id, BookingStatus.DRIVER_ASSIGNED))
         return cursor.rowcount == 1
         ...
 
 
-    def get_driver_booking_history(self, customer_id):
+    def get_driver_booking_history(self, driver_id):
         now = datetime.now().isoformat(sep=" ", timespec="minutes")
         return self._connection.execute(
             _DRIVER_BOOKING_SELECT + """
-            AND (b.start_datetime < ? OR b.status = 'Cancelled')
+            AND (b.start_datetime < ? OR b.status = ?)
             ORDER BY b.start_datetime ASC
-            """,(customer_id, now)).fetchall()
+            """,(driver_id, now, BookingStatus.CANCELLED)).fetchall()
     
     def get_driver_bookings(self, driver):
         ...

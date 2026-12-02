@@ -1,5 +1,5 @@
 from __future__ import annotations
-from enum import Enum
+from enum import StrEnum
 from abc import ABC, abstractmethod
 from datetime import date, datetime
 from textwrap import dedent
@@ -39,7 +39,7 @@ Enter: """
 
 
 
-class BookingStatus(Enum):
+class BookingStatus(StrEnum):
     PENDING_DRIVER_ASSIGNMENT = "Pending Driver Assignment"
     DRIVER_ASSIGNED = "Driver Assigned"
     CANCELLED = "Cancelled"
