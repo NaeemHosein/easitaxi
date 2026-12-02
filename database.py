@@ -1,27 +1,60 @@
 import sqlite3
 import bcrypt
 from pathlib import Path
-from datetime import datetime
-from models import Customer, Driver, Administrator
+from datetime import datetime, timedelta
+from models import Customer, Driver, Administrator, BookingStatus
 
+BOOKING_TIME_BLOCK = timedelta(hours = 2) # How long a booking occupies a driver.
 ROLE_CLASSES = {
     "Customer" : Customer,
     "Driver": Driver,
     "Administrator" : Administrator
 }
 
-_BOOKING_SELECT = """
+_CUSTOMER_BOOKING_SELECT = """
     SELECT 
         b.booking_id, 
         b.pick_up, 
         b.drop_off, 
         b.start_datetime, 
         b.status, 
-        COALESCE (d.first_name || ' ' || d.last_name, 'Unassigned') AS driver_name 
+        COALESCE (d.first_name || ' ' || d.last_name, 'Unassigned') AS driver_name,
+        COALESCE (d.phone, 'Unassigned') as driver_phone
     FROM booking b
     LEFT JOIN user d ON d.user_id = b.driver_id
     WHERE b.customer_id = ?
 """
+
+_DRIVER_BOOKING_SELECT = """
+    SELECT 
+        b.booking_id, 
+        b.pick_up, 
+        b.drop_off, 
+        b.start_datetime, 
+        b.status, 
+        COALESCE (c.first_name || ' ' || c.last_name) AS customer_name,
+        COALESCE (c.phone, 'Unassigned') as customer_phone
+    FROM booking b
+    LEFT JOIN user c ON c.user_id = c.customer_id
+    WHERE b.driver_id = ?
+"""
+
+_ADMIN_BOOKING_SELECT = """
+    SELECT 
+        b.booking_id, 
+        b.pick_up, 
+        b.drop_off, 
+        b.start_datetime, 
+        b.status, 
+        COALESCE (d.first_name || ' ' || d.last_name, 'Unassigned') AS driver_name,
+
+    FROM booking b
+    LEFT JOIN user d ON d.user_id = b.driver_id
+    WHERE b.status = 'Pending Driver Assignment'
+    AND b.status != 'Cancelled'
+    ORDER BY b.start_datetime ASC
+"""
+
 class DuplicateAccountError(Exception):
     """Email or phone is already registered."""
 
@@ -103,7 +136,7 @@ class DatabaseManager:
     def get_upcoming_bookings(self, customer_id):
         #now = datetime.now().isoformat(sep=" ", timespec="minutes")
         return self._connection.execute(
-            _BOOKING_SELECT + """
+            _CUSTOMER_BOOKING_SELECT + """
             AND b.status != 'Cancelled'
             ORDER BY b.start_datetime ASC
             """, (customer_id,)).fetchall()
@@ -114,10 +147,10 @@ class DatabaseManager:
     , (customer_id, now)).fetchall()
     """
 
-    def get_booking_history(self, customer_id):
+    def get_customer_booking_history(self, customer_id):
         now = datetime.now().isoformat(sep=" ", timespec="minutes")
         return self._connection.execute(
-            _BOOKING_SELECT + """
+            _CUSTOMER_BOOKING_SELECT + """
             AND (b.start_datetime < ? OR b.status = 'Cancelled')
             ORDER BY b.start_datetime ASC
             """,(customer_id, now)).fetchall()
@@ -138,19 +171,75 @@ class DatabaseManager:
         ...
 
 
-    def get_booking(self, booking_id):
+    def get_all_upcoming_bookings(self):
+        #now = datetime.now().isoformat(sep=" ", timespec="minutes")
+        return self._connection.execute(
+            _ADMIN_BOOKING_SELECT).fetchall()
+    """
+    _CUSTOMER_BOOKING_SELECT + 
+    AND b.start_datetime >= ? AND b.status != 'Cancelled'
+    ORDER BY b.start_datetime ASC
+    , (customer_id, now)).fetchall()
+    """
+
+    def get_available_drivers(self, start_datetime):
+
+        window_start = (start_datetime - BOOKING_TIME_BLOCK).isoformat(timespec = "minutes")
+        window_end = (start_datetime + BOOKING_TIME_BLOCK).isoformat(timespec = "minutes")
+
+        return self._connection.execute(
+            """
+            SELECT u.user_id, u.first_name || ' ' || u.last_name AS name, u.phone
+            FROM user u
+            WHERE u.role = 'Driver'
+            AND NOT EXISTS (
+                SELECT 1 FROM booking b
+                WHERE b.driver_id = u.user_id
+                AND b.status = 'Driver Assigned'
+                AND b.start_datetime > ?
+                AND b.start_datetime < ?)   
+            
+            """, (window_start, window_end)).fetchall()
+
+    def assign_driver(self, driver_id, booking_id):
+        with self._connection:
+            cursor = self._connection.execute(
+                """
+                UPDATE booking
+                SET driver_id = ?, STATUS = 'Driver Assigned'
+                WHERE booking_id = ? and STATUS = 'Pending Driver Assignment'
+                """,(driver_id, booking_id))
+        return cursor.rowcount == 1
+
+    def view_assigned_bookings(self, driver_id):
+        return self._connection.execute(
+            _DRIVER_BOOKING_SELECT + """
+            AND b.status != 'Cancelled'
+            ORDER BY b.start_datetime ASC
+            """, (driver_id,)).fetchall()
+
+    def complete_booking(self, booking_id, driver_id):
+        with self._connection:
+            cursor = self._connection.execute(
+                """
+                UPDATE booking
+                SET status = 'Completed'
+                WHERE booking_id = ?
+                AND driver_id = ?
+                AND status != 'Cancelled'
+                """, (booking_id, driver_id,))
+        return cursor.rowcount == 1
         ...
 
-    def get_unassigned_bookings(self):
-        ...
 
-    def get_all_bookings(self):
-        ...
-
-
-    def is_driver_available(self, driver, start_datetime):
-        ...
-
+    def get_driver_booking_history(self, customer_id):
+        now = datetime.now().isoformat(sep=" ", timespec="minutes")
+        return self._connection.execute(
+            _DRIVER_BOOKING_SELECT + """
+            AND (b.start_datetime < ? OR b.status = 'Cancelled')
+            ORDER BY b.start_datetime ASC
+            """,(customer_id, now)).fetchall()
+    
     def get_driver_bookings(self, driver):
         ...
 
@@ -159,3 +248,4 @@ class DatabaseManager:
 
     def close(self):
         self._connection.close()
+
