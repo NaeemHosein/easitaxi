@@ -56,13 +56,6 @@ class Booking:
         self._customer = customer
         self.driver = None
 
-
-    def assign_driver(self, driver):
-        ...
-
-    def cancel(self):
-        ...
-
 class User(ABC):
     def __init__(self, user_id, first_name, last_name, email, password_hash, phone, db: DatabaseManager):
         
@@ -78,12 +71,6 @@ class User(ABC):
     def user_id(self):
         return self._user_id
     
-    def verify_password(self, email, password):
-        ...
-
-    def logout(self):
-        ...
-
     @abstractmethod
     def view_dashboard(self):
         ...
