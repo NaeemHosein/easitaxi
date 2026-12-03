@@ -146,7 +146,7 @@ class Customer(User):
                 match choice:
                     case "1":
                         start_datetime = datetime.combine(start_date, start_time)
-                        self._db.create_booking(pick_up, drop_off, start_datetime, self)
+                        self._db.create_booking(pick_up, drop_off, start_datetime, self.user_id)
                         return print("Booking was successfuly created!\n")
                     case "2":
                         break
@@ -265,14 +265,14 @@ class Administrator(User):
     def assign_driver(self):
         bookings = self._db.get_all_upcoming_bookings()
         if not bookings:
-            return print("There are currently no bookings to assign.")
+            return print("There are currently no upcoming bookings to assign.")
         else:
             table = [tuple(row) for row in bookings]
             print(tabulate(table, headers=["Booking ID", "Pick-up Location", "Drop-off Location", "Date & Time", "Booking Status", "Driver"], tablefmt="grid"))
 
             booking = self._choose_booking(bookings, "Please select a booking to assign a driver (0 to go back).\nEnter: ")
             if booking is None:
-                return None
+                return
 
             start = datetime.fromisoformat(booking["start_datetime"])
             drivers = self._db.get_available_drivers(start)
@@ -284,7 +284,9 @@ class Administrator(User):
 
             driver= self._choose_driver(drivers, "Please select a driver to assign to the selected booking. (0 to go back).\nEnter: ")
 
-            if self._db.assign_driver( driver["user_id"],booking["booking_id"]):
+            if driver is None:
+                return
+            if self._db.assign_driver( driver["user_id"], booking["booking_id"]):
                 print("Driver successfully assigned.")
             else:
                 print("Driver cannot be assigned.")

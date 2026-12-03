@@ -210,9 +210,9 @@ class DatabaseManager:
     def view_assigned_bookings(self, driver_id):
         return self._connection.execute(
             _DRIVER_BOOKING_SELECT + """
-            AND b.status != ?
+            AND b.status != ? OR b.status != ?
             ORDER BY b.start_datetime ASC
-            """, (driver_id, BookingStatus.CANCELLED)).fetchall()
+            """, (driver_id, BookingStatus.CANCELLED, BookingStatus.COMPLETED)).fetchall()
 
     def complete_booking(self, booking_id, driver_id):
         with self._connection:
