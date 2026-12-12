@@ -25,7 +25,8 @@ Enter: """
 DRIVER_DASH = """\
 Please indicate your selection by choosing the appropriate number from the list below.
 1) View Assigned Bookings
-2) Logout
+2) View Previous Assigned Bookings
+3) Logout
 
 Enter: """
 
@@ -238,6 +239,8 @@ class Driver(User):
                 case "1":
                     self.view_assigned_bookings()
                 case "2":
+                    self.view_booking_history()
+                case "3":
                     return
                 case _:
                     print("Invalid Input. Please try again")
@@ -264,6 +267,13 @@ class Driver(User):
             else:
                 print("Booking cannot be completed.")
 
+    def view_booking_history(self):
+        bookings = self._db.get_driver_booking_history(self.user_id)
+        if not bookings:
+            return print("You currently have no previous assigned booking history.")
+        else:
+            table = [astuple(booking) for booking in bookings]
+            print(tabulate(table, headers=["Booking ID", "Pick-up Location", "Drop-off Location", "Date & Time", "Booking Status", "Customer", "Customer Phone"], tablefmt="grid"))
 
 class Administrator(User):
     """An administrator user who assigns drivers to bookings."""
