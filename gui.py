@@ -124,7 +124,7 @@ class EasiTaxiApp(tk.Tk):
         self.configure(bg=LIGHT)
         setup_style()
 
-        logo_path = Path(__file__).resolve().parent / "EasiTaxi_logo.png"
+        logo_path = Path(__file__).resolve().parent / "EasiTaxi_Logo.png"
         with Image.open(logo_path) as img:
             resized_logo = img.resize((120, 120), Image.Resampling.LANCZOS)
             self.EasiTaxi_logo = ImageTk.PhotoImage(resized_logo)

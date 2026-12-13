@@ -41,7 +41,7 @@ User passwords are hashed using bcrypt before being stored in the database. SQL 
 Python 3.11 or later is required. Install the dependencies:
 
 ```
-python -m pip install bcrypt pillow email-validator phonenumbers tabulate pwinput
+python -m pip install -r requirements.txt
 ```
 
 Run either interface from the project folder:
@@ -51,7 +51,7 @@ python gui.py
 python cli.py
 ```
 
-The files `schema.sql` and `EasiTaxi_logo.png` must be in the project folder. The database file, `easitaxi.db`, is created automatically.
+The files `schema.sql` and `EasiTaxi_Logo.png` must be in the project folder. The database file, `easitaxi.db`, is created automatically.
 
 Dates are entered as `DD/MM/YYYY` and times as `HH:MM AM/PM`.
 

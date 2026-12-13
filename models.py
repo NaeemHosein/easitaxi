@@ -133,8 +133,8 @@ class Customer(User):
     def book_taxi(self):
 
         while True:
-            pick_up = get_required("Please enter your desired pick up location: ")
-            drop_off = get_required("Please enter your desired dropoff location: ")
+            pick_up = get_required("Please enter your desired pick-up location: ")
+            drop_off = get_required("Please enter your desired drop-off location: ")
             start_date = self._get_date()
             start_time = self._get_time()
 
