@@ -2,14 +2,14 @@
 
 ## 1. Introduction
 
-EasiTaxi is a taxi booking system written in Python. It supports three types of user (customer, driver and administrator) and provides both a command line interface (CLI) and a graphical user interface (GUI). Both interfaces use the same SQLite database.
+EasiTaxi is a taxi booking application developed in Python. It has three types of user (customer, driver and administrator). It provides both a command line interface (CLI) and a graphical user interface (GUI). Both interfaces use the same SQLite database.
 
 ## 2. Functionality
 
 | User | Functions |
 |---|---|
 | Customer | Register, log in, create bookings, view upcoming bookings and booking history, cancel bookings |
-| Driver | View assigned bookings, mark bookings as completed, view booking history (GUI only) |
+| Driver | View assigned bookings, mark bookings as completed, view booking history |
 | Administrator | Assign available drivers to pending bookings |
 
 ## 3. System Design
@@ -27,14 +27,14 @@ EasiTaxi is a taxi booking system written in Python. It supports three types of 
 ## 4. Business Rules
 
 - A new booking must be scheduled for a future date and time.
-- A driver is unavailable if they have an assigned booking starting less than two hours before or after the requested time.
+- A driver must have at least a two-hour gap between their assigned bookings.
 - Only pending bookings may be assigned to a driver.
 - A booking cannot be marked as completed before its scheduled start.
-- Email addresses and telephone numbers must not already be registered.
+- Email addresses and phone numbers must be unique.
 
 ## 5. Data Validation and Security
 
-Passwords are stored as salted bcrypt hashes. SQL statements that receive user input use parameter placeholders to prevent SQL injection. Email addresses are checked for valid format. Telephone numbers are checked for plausibility, with Trinidad and Tobago as the default region, and stored in E.164 format.
+User passwords are hashed using bcrypt before being stored in the database. SQL statements that get user input use parameter placeholders to prevent SQL injection. Email addresses are checked for valid formatting. Phone numbers are validated, with Trinidad and Tobago as the default region. They are stored in E.164 format.
 
 ## 6. Installation and Execution
 
@@ -57,8 +57,11 @@ Dates are entered as `DD/MM/YYYY` and times as `HH:MM AM/PM`.
 
 ## 7. Test Accounts
 
+The following accounts are created automatically by `schema.sql` when the database is first set up. They can be used to test each role.
+
 | Role | Email | Password |
 |---|---|---|
+| Customer | customer1@gmail.com | password |
 | Driver | driver1@gmail.com | password |
 | Administrator | admin1@gmail.com | password |
 
@@ -68,6 +71,5 @@ Customer accounts can be created through the registration screen.
 
 - Driver and administrator accounts cannot be created through either interface.
 - Assigned bookings cannot be reassigned to another driver.
-- Driver booking history is not available in the CLI.
 - Some validation logic is repeated between the two interfaces.
 - The project does not include automated tests.
